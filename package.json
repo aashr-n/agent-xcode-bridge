@@ -1,0 +1,32 @@
+{
+  "name": "agent-xcode-bridge",
+  "version": "0.1.0",
+  "description": "GitHub Action for orchestrating AI agent handoffs and Xcode Cloud workflows.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc --noEmit && ncc build src/index.ts -o dist --source-map",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "github-action",
+    "xcode-cloud",
+    "app-store-connect",
+    "ios",
+    "macos",
+    "ai-agents"
+  ],
+  "dependencies": {
+    "@octokit/rest": "^21.1.1",
+    "jose": "^5.10.0",
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@vercel/ncc": "^0.38.3",
+    "typescript": "^5.7.2",
+    "vitest": "^4.1.7"
+  }
+}

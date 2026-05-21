@@ -1,0 +1,19 @@
+name: Agent Xcode Bridge
+description: Orchestrate AI agent handoffs and Xcode Cloud workflows from GitHub comments.
+author: agent-xcode-bridge contributors
+branding:
+  icon: git-pull-request
+  color: gray-dark
+inputs:
+  config-path:
+    description: Path to the agent-xcode-bridge configuration file.
+    required: false
+    default: .agent-xcode.yml
+  status-limit:
+    description: Number of recent Xcode Cloud build runs to show for /xcode status.
+    required: false
+    default: "5"
+runs:
+  using: node20
+  main: dist/index.js
+

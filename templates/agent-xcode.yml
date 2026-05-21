@@ -1,0 +1,21 @@
+xcodeCloud:
+  buildWorkflowId: "YOUR_BUILD_WORKFLOW_ID"
+  testflightWorkflowId: "YOUR_TESTFLIGHT_WORKFLOW_ID"
+  defaultBranch: "main"
+agents:
+  default: codex
+  codex:
+    command: "/codex"
+    mention: "@codex"
+    enabled: true
+  claude:
+    command: "/claude"
+    mention: "@claude"
+    enabled: true
+  jules:
+    command: "/jules"
+    mention: "@jules"
+    enabled: false
+permissions:
+  requireMaintainerForTestFlight: true
+

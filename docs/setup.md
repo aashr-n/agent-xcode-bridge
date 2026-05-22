@@ -1,6 +1,6 @@
 # Setup
 
-`agent-xcode-bridge` is installed into your Apple app repository as a GitHub Action.
+`agent-xcode-bridge` is installed into an Apple app repository as a GitHub workflow plus config files.
 
 ## 1. Configure Xcode Cloud
 
@@ -9,19 +9,19 @@ Set up Xcode Cloud once through Xcode and App Store Connect. Create at least two
 - A build/test validation workflow.
 - An archive/distribute workflow intended for TestFlight.
 
-Record the workflow IDs for `.agent-xcode.yml`.
+Record each workflow ID from the App Store Connect Xcode Cloud URL.
 
 ## 2. Create App Store Connect API Credentials
 
-Create an App Store Connect API key with access to the Xcode Cloud resources used by your app.
+Create an App Store Connect API key with access to the app and Xcode Cloud workflows.
 
-Store the values as GitHub Actions secrets:
+Store these values as GitHub Actions secrets:
 
 - `ASC_KEY_ID`
 - `ASC_ISSUER_ID`
 - `ASC_PRIVATE_KEY`
 
-Keep the private key in GitHub Secrets. Do not commit it.
+Keep the private key in GitHub Secrets. Do not commit it or provide it to agents.
 
 ## 3. Add Bridge Configuration
 
@@ -34,15 +34,16 @@ Fill in:
 - `xcodeCloud.defaultBranch`
 - Agent mentions and enabled flags.
 
+Xcode Cloud's build-start API starts a configured workflow by workflow ID. Configure branch/source behavior in Xcode Cloud itself.
+
 ## 4. Add Repository Agent Rules
 
 Copy `templates/AGENTS.ios.md` to `AGENTS.md` and adjust it for your app.
 
-Agents should be told not to modify signing, provisioning, entitlements, bundle IDs, or App Store metadata unless explicitly requested.
+Optional: install or copy `skills/codex-xcode-cloud/SKILL.md` wherever your Codex environment loads project skills.
 
 ## 5. Add the GitHub Actions Workflow
 
 Copy `examples/github-action.yml` into `.github/workflows/agent-xcode-bridge.yml`.
 
-The workflow listens to new issue and PR comments and runs the bridge command parser.
-
+The workflow listens to issue and PR comments. The bridge parses commands, posts agent handoff comments, creates App Store Connect JWTs for Xcode commands, and calls Xcode Cloud directly.

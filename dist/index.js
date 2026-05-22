@@ -8910,1204 +8910,6 @@ Repository rules:
 
 ;// CONCATENATED MODULE: external "node:crypto"
 const external_node_crypto_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:crypto");
-;// CONCATENATED MODULE: external "node:buffer"
-const external_node_buffer_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:buffer");
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/asn1.js
-
-
-
-
-
-
-const genericExport = (keyType, keyFormat, key) => {
-    let keyObject;
-    if (isCryptoKey(key)) {
-        if (!key.extractable) {
-            throw new TypeError('CryptoKey is not extractable');
-        }
-        keyObject = KeyObject.from(key);
-    }
-    else if (isKeyObject(key)) {
-        keyObject = key;
-    }
-    else {
-        throw new TypeError(invalidKeyInput(key, ...types));
-    }
-    if (keyObject.type !== keyType) {
-        throw new TypeError(`key is not a ${keyType} key`);
-    }
-    return keyObject.export({ format: 'pem', type: keyFormat });
-};
-const toSPKI = (key) => {
-    return genericExport('public', 'spki', key);
-};
-const toPKCS8 = (key) => {
-    return genericExport('private', 'pkcs8', key);
-};
-const fromPKCS8 = (pem) => (0,external_node_crypto_namespaceObject.createPrivateKey)({
-    key: external_node_buffer_namespaceObject.Buffer.from(pem.replace(/(?:-----(?:BEGIN|END) PRIVATE KEY-----|\s)/g, ''), 'base64'),
-    type: 'pkcs8',
-    format: 'der',
-});
-const asn1_fromSPKI = (pem) => createPublicKey({
-    key: Buffer.from(pem.replace(/(?:-----(?:BEGIN|END) PUBLIC KEY-----|\s)/g, ''), 'base64'),
-    type: 'spki',
-    format: 'der',
-});
-const asn1_fromX509 = (pem) => createPublicKey({
-    key: pem,
-    type: 'spki',
-    format: 'pem',
-});
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/key/import.js
-
-
-
-
-
-async function importSPKI(spki, alg, options) {
-    if (typeof spki !== 'string' || spki.indexOf('-----BEGIN PUBLIC KEY-----') !== 0) {
-        throw new TypeError('"spki" must be SPKI formatted string');
-    }
-    return fromSPKI(spki, alg, options);
-}
-async function importX509(x509, alg, options) {
-    if (typeof x509 !== 'string' || x509.indexOf('-----BEGIN CERTIFICATE-----') !== 0) {
-        throw new TypeError('"x509" must be X.509 formatted string');
-    }
-    return fromX509(x509, alg, options);
-}
-async function importPKCS8(pkcs8, alg, options) {
-    if (typeof pkcs8 !== 'string' || pkcs8.indexOf('-----BEGIN PRIVATE KEY-----') !== 0) {
-        throw new TypeError('"pkcs8" must be PKCS#8 formatted string');
-    }
-    return fromPKCS8(pkcs8, alg, options);
-}
-async function importJWK(jwk, alg) {
-    if (!isObject(jwk)) {
-        throw new TypeError('JWK must be an object');
-    }
-    alg ||= jwk.alg;
-    switch (jwk.kty) {
-        case 'oct':
-            if (typeof jwk.k !== 'string' || !jwk.k) {
-                throw new TypeError('missing "k" (Key Value) Parameter value');
-            }
-            return decodeBase64URL(jwk.k);
-        case 'RSA':
-            if ('oth' in jwk && jwk.oth !== undefined) {
-                throw new JOSENotSupported('RSA JWK "oth" (Other Primes Info) Parameter value is not supported');
-            }
-        case 'EC':
-        case 'OKP':
-            return asKeyObject({ ...jwk, alg });
-        default:
-            throw new JOSENotSupported('Unsupported "kty" (Key Type) Parameter value');
-    }
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/base64url.js
-
-
-function normalize(input) {
-    let encoded = input;
-    if (encoded instanceof Uint8Array) {
-        encoded = decoder.decode(encoded);
-    }
-    return encoded;
-}
-const encode = (input) => external_node_buffer_namespaceObject.Buffer.from(input).toString('base64url');
-const decodeBase64 = (input) => new Uint8Array(Buffer.from(input, 'base64'));
-const encodeBase64 = (input) => Buffer.from(input).toString('base64');
-
-const decode = (input) => new Uint8Array(Buffer.from(normalize(input), 'base64url'));
-
-;// CONCATENATED MODULE: external "node:util"
-const external_node_util_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:util");
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/util/errors.js
-class JOSEError extends Error {
-    static code = 'ERR_JOSE_GENERIC';
-    code = 'ERR_JOSE_GENERIC';
-    constructor(message, options) {
-        super(message, options);
-        this.name = this.constructor.name;
-        Error.captureStackTrace?.(this, this.constructor);
-    }
-}
-class JWTClaimValidationFailed extends JOSEError {
-    static code = 'ERR_JWT_CLAIM_VALIDATION_FAILED';
-    code = 'ERR_JWT_CLAIM_VALIDATION_FAILED';
-    claim;
-    reason;
-    payload;
-    constructor(message, payload, claim = 'unspecified', reason = 'unspecified') {
-        super(message, { cause: { claim, reason, payload } });
-        this.claim = claim;
-        this.reason = reason;
-        this.payload = payload;
-    }
-}
-class JWTExpired extends JOSEError {
-    static code = 'ERR_JWT_EXPIRED';
-    code = 'ERR_JWT_EXPIRED';
-    claim;
-    reason;
-    payload;
-    constructor(message, payload, claim = 'unspecified', reason = 'unspecified') {
-        super(message, { cause: { claim, reason, payload } });
-        this.claim = claim;
-        this.reason = reason;
-        this.payload = payload;
-    }
-}
-class JOSEAlgNotAllowed extends (/* unused pure expression or super */ null && (JOSEError)) {
-    static code = (/* unused pure expression or super */ null && ('ERR_JOSE_ALG_NOT_ALLOWED'));
-    code = 'ERR_JOSE_ALG_NOT_ALLOWED';
-}
-class errors_JOSENotSupported extends JOSEError {
-    static code = 'ERR_JOSE_NOT_SUPPORTED';
-    code = 'ERR_JOSE_NOT_SUPPORTED';
-}
-class JWEDecryptionFailed extends JOSEError {
-    static code = 'ERR_JWE_DECRYPTION_FAILED';
-    code = 'ERR_JWE_DECRYPTION_FAILED';
-    constructor(message = 'decryption operation failed', options) {
-        super(message, options);
-    }
-}
-class JWEInvalid extends (/* unused pure expression or super */ null && (JOSEError)) {
-    static code = (/* unused pure expression or super */ null && ('ERR_JWE_INVALID'));
-    code = 'ERR_JWE_INVALID';
-}
-class JWSInvalid extends JOSEError {
-    static code = 'ERR_JWS_INVALID';
-    code = 'ERR_JWS_INVALID';
-}
-class JWTInvalid extends JOSEError {
-    static code = 'ERR_JWT_INVALID';
-    code = 'ERR_JWT_INVALID';
-}
-class JWKInvalid extends (/* unused pure expression or super */ null && (JOSEError)) {
-    static code = (/* unused pure expression or super */ null && ('ERR_JWK_INVALID'));
-    code = 'ERR_JWK_INVALID';
-}
-class JWKSInvalid extends (/* unused pure expression or super */ null && (JOSEError)) {
-    static code = (/* unused pure expression or super */ null && ('ERR_JWKS_INVALID'));
-    code = 'ERR_JWKS_INVALID';
-}
-class JWKSNoMatchingKey extends JOSEError {
-    static code = 'ERR_JWKS_NO_MATCHING_KEY';
-    code = 'ERR_JWKS_NO_MATCHING_KEY';
-    constructor(message = 'no applicable key found in the JSON Web Key Set', options) {
-        super(message, options);
-    }
-}
-class JWKSMultipleMatchingKeys extends JOSEError {
-    [Symbol.asyncIterator];
-    static code = 'ERR_JWKS_MULTIPLE_MATCHING_KEYS';
-    code = 'ERR_JWKS_MULTIPLE_MATCHING_KEYS';
-    constructor(message = 'multiple matching keys found in the JSON Web Key Set', options) {
-        super(message, options);
-    }
-}
-class JWKSTimeout extends JOSEError {
-    static code = 'ERR_JWKS_TIMEOUT';
-    code = 'ERR_JWKS_TIMEOUT';
-    constructor(message = 'request timed out', options) {
-        super(message, options);
-    }
-}
-class JWSSignatureVerificationFailed extends JOSEError {
-    static code = 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED';
-    code = 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED';
-    constructor(message = 'signature verification failed', options) {
-        super(message, options);
-    }
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/dsa_digest.js
-
-function dsaDigest(alg) {
-    switch (alg) {
-        case 'PS256':
-        case 'RS256':
-        case 'ES256':
-        case 'ES256K':
-            return 'sha256';
-        case 'PS384':
-        case 'RS384':
-        case 'ES384':
-            return 'sha384';
-        case 'PS512':
-        case 'RS512':
-        case 'ES512':
-            return 'sha512';
-        case 'Ed25519':
-        case 'EdDSA':
-            return undefined;
-        default:
-            throw new errors_JOSENotSupported(`alg ${alg} is not supported either by JOSE or your javascript runtime`);
-    }
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/hmac_digest.js
-
-function hmacDigest(alg) {
-    switch (alg) {
-        case 'HS256':
-            return 'sha256';
-        case 'HS384':
-            return 'sha384';
-        case 'HS512':
-            return 'sha512';
-        default:
-            throw new errors_JOSENotSupported(`alg ${alg} is not supported either by JOSE or your javascript runtime`);
-    }
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/webcrypto.js
-
-
-const webcrypto = external_node_crypto_namespaceObject.webcrypto;
-/* harmony default export */ const runtime_webcrypto = (webcrypto);
-const webcrypto_isCryptoKey = (key) => external_node_util_namespaceObject.types.isCryptoKey(key);
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/is_key_object.js
-
-/* harmony default export */ const is_key_object = ((obj) => external_node_util_namespaceObject.types.isKeyObject(obj));
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/invalid_key_input.js
-function message(msg, actual, ...types) {
-    types = types.filter(Boolean);
-    if (types.length > 2) {
-        const last = types.pop();
-        msg += `one of type ${types.join(', ')}, or ${last}.`;
-    }
-    else if (types.length === 2) {
-        msg += `one of type ${types[0]} or ${types[1]}.`;
-    }
-    else {
-        msg += `of type ${types[0]}.`;
-    }
-    if (actual == null) {
-        msg += ` Received ${actual}`;
-    }
-    else if (typeof actual === 'function' && actual.name) {
-        msg += ` Received function ${actual.name}`;
-    }
-    else if (typeof actual === 'object' && actual != null) {
-        if (actual.constructor?.name) {
-            msg += ` Received an instance of ${actual.constructor.name}`;
-        }
-    }
-    return msg;
-}
-/* harmony default export */ const invalid_key_input = ((actual, ...types) => {
-    return message('Key must be ', actual, ...types);
-});
-function withAlg(alg, actual, ...types) {
-    return message(`Key for the ${alg} algorithm must be `, actual, ...types);
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/is_key_like.js
-
-
-/* harmony default export */ const is_key_like = ((key) => is_key_object(key) || webcrypto_isCryptoKey(key));
-const is_key_like_types = ['KeyObject'];
-if (globalThis.CryptoKey || runtime_webcrypto?.CryptoKey) {
-    is_key_like_types.push('CryptoKey');
-}
-
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/is_object.js
-function isObjectLike(value) {
-    return typeof value === 'object' && value !== null;
-}
-function is_object_isObject(input) {
-    if (!isObjectLike(input) || Object.prototype.toString.call(input) !== '[object Object]') {
-        return false;
-    }
-    if (Object.getPrototypeOf(input) === null) {
-        return true;
-    }
-    let proto = input;
-    while (Object.getPrototypeOf(proto) !== null) {
-        proto = Object.getPrototypeOf(proto);
-    }
-    return Object.getPrototypeOf(input) === proto;
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/is_jwk.js
-
-function isJWK(key) {
-    return is_object_isObject(key) && typeof key.kty === 'string';
-}
-function isPrivateJWK(key) {
-    return key.kty !== 'oct' && typeof key.d === 'string';
-}
-function isPublicJWK(key) {
-    return key.kty !== 'oct' && typeof key.d === 'undefined';
-}
-function isSecretJWK(key) {
-    return isJWK(key) && key.kty === 'oct' && typeof key.k === 'string';
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/get_named_curve.js
-
-
-
-
-
-
-
-const weakMap = new WeakMap();
-const namedCurveToJOSE = (namedCurve) => {
-    switch (namedCurve) {
-        case 'prime256v1':
-            return 'P-256';
-        case 'secp384r1':
-            return 'P-384';
-        case 'secp521r1':
-            return 'P-521';
-        case 'secp256k1':
-            return 'secp256k1';
-        default:
-            throw new errors_JOSENotSupported('Unsupported key curve for this operation');
-    }
-};
-const getNamedCurve = (kee, raw) => {
-    let key;
-    if (webcrypto_isCryptoKey(kee)) {
-        key = external_node_crypto_namespaceObject.KeyObject.from(kee);
-    }
-    else if (is_key_object(kee)) {
-        key = kee;
-    }
-    else if (isJWK(kee)) {
-        return kee.crv;
-    }
-    else {
-        throw new TypeError(invalid_key_input(kee, ...is_key_like_types));
-    }
-    if (key.type === 'secret') {
-        throw new TypeError('only "private" or "public" type keys can be used for this operation');
-    }
-    switch (key.asymmetricKeyType) {
-        case 'ed25519':
-        case 'ed448':
-            return `Ed${key.asymmetricKeyType.slice(2)}`;
-        case 'x25519':
-        case 'x448':
-            return `X${key.asymmetricKeyType.slice(1)}`;
-        case 'ec': {
-            const namedCurve = key.asymmetricKeyDetails.namedCurve;
-            if (raw) {
-                return namedCurve;
-            }
-            return namedCurveToJOSE(namedCurve);
-        }
-        default:
-            throw new TypeError('Invalid asymmetric key type for this operation');
-    }
-};
-/* harmony default export */ const get_named_curve = (getNamedCurve);
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/check_key_length.js
-
-/* harmony default export */ const check_key_length = ((key, alg) => {
-    let modulusLength;
-    try {
-        if (key instanceof external_node_crypto_namespaceObject.KeyObject) {
-            modulusLength = key.asymmetricKeyDetails?.modulusLength;
-        }
-        else {
-            modulusLength = Buffer.from(key.n, 'base64url').byteLength << 3;
-        }
-    }
-    catch { }
-    if (typeof modulusLength !== 'number' || modulusLength < 2048) {
-        throw new TypeError(`${alg} requires key modulusLength to be 2048 bits or larger`);
-    }
-});
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/node_key.js
-
-
-
-
-const ecCurveAlgMap = new Map([
-    ['ES256', 'P-256'],
-    ['ES256K', 'secp256k1'],
-    ['ES384', 'P-384'],
-    ['ES512', 'P-521'],
-]);
-function keyForCrypto(alg, key) {
-    let asymmetricKeyType;
-    let asymmetricKeyDetails;
-    let isJWK;
-    if (key instanceof external_node_crypto_namespaceObject.KeyObject) {
-        asymmetricKeyType = key.asymmetricKeyType;
-        asymmetricKeyDetails = key.asymmetricKeyDetails;
-    }
-    else {
-        isJWK = true;
-        switch (key.kty) {
-            case 'RSA':
-                asymmetricKeyType = 'rsa';
-                break;
-            case 'EC':
-                asymmetricKeyType = 'ec';
-                break;
-            case 'OKP': {
-                if (key.crv === 'Ed25519') {
-                    asymmetricKeyType = 'ed25519';
-                    break;
-                }
-                if (key.crv === 'Ed448') {
-                    asymmetricKeyType = 'ed448';
-                    break;
-                }
-                throw new TypeError('Invalid key for this operation, its crv must be Ed25519 or Ed448');
-            }
-            default:
-                throw new TypeError('Invalid key for this operation, its kty must be RSA, OKP, or EC');
-        }
-    }
-    let options;
-    switch (alg) {
-        case 'Ed25519':
-            if (asymmetricKeyType !== 'ed25519') {
-                throw new TypeError(`Invalid key for this operation, its asymmetricKeyType must be ed25519`);
-            }
-            break;
-        case 'EdDSA':
-            if (!['ed25519', 'ed448'].includes(asymmetricKeyType)) {
-                throw new TypeError('Invalid key for this operation, its asymmetricKeyType must be ed25519 or ed448');
-            }
-            break;
-        case 'RS256':
-        case 'RS384':
-        case 'RS512':
-            if (asymmetricKeyType !== 'rsa') {
-                throw new TypeError('Invalid key for this operation, its asymmetricKeyType must be rsa');
-            }
-            check_key_length(key, alg);
-            break;
-        case 'PS256':
-        case 'PS384':
-        case 'PS512':
-            if (asymmetricKeyType === 'rsa-pss') {
-                const { hashAlgorithm, mgf1HashAlgorithm, saltLength } = asymmetricKeyDetails;
-                const length = parseInt(alg.slice(-3), 10);
-                if (hashAlgorithm !== undefined &&
-                    (hashAlgorithm !== `sha${length}` || mgf1HashAlgorithm !== hashAlgorithm)) {
-                    throw new TypeError(`Invalid key for this operation, its RSA-PSS parameters do not meet the requirements of "alg" ${alg}`);
-                }
-                if (saltLength !== undefined && saltLength > length >> 3) {
-                    throw new TypeError(`Invalid key for this operation, its RSA-PSS parameter saltLength does not meet the requirements of "alg" ${alg}`);
-                }
-            }
-            else if (asymmetricKeyType !== 'rsa') {
-                throw new TypeError('Invalid key for this operation, its asymmetricKeyType must be rsa or rsa-pss');
-            }
-            check_key_length(key, alg);
-            options = {
-                padding: external_node_crypto_namespaceObject.constants.RSA_PKCS1_PSS_PADDING,
-                saltLength: external_node_crypto_namespaceObject.constants.RSA_PSS_SALTLEN_DIGEST,
-            };
-            break;
-        case 'ES256':
-        case 'ES256K':
-        case 'ES384':
-        case 'ES512': {
-            if (asymmetricKeyType !== 'ec') {
-                throw new TypeError('Invalid key for this operation, its asymmetricKeyType must be ec');
-            }
-            const actual = get_named_curve(key);
-            const expected = ecCurveAlgMap.get(alg);
-            if (actual !== expected) {
-                throw new TypeError(`Invalid key curve for the algorithm, its curve must be ${expected}, got ${actual}`);
-            }
-            options = { dsaEncoding: 'ieee-p1363' };
-            break;
-        }
-        default:
-            throw new errors_JOSENotSupported(`alg ${alg} is not supported either by JOSE or your javascript runtime`);
-    }
-    if (isJWK) {
-        return { format: 'jwk', key, ...options };
-    }
-    return options ? { ...options, key } : key;
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/crypto_key.js
-function unusable(name, prop = 'algorithm.name') {
-    return new TypeError(`CryptoKey does not support this operation, its ${prop} must be ${name}`);
-}
-function isAlgorithm(algorithm, name) {
-    return algorithm.name === name;
-}
-function getHashLength(hash) {
-    return parseInt(hash.name.slice(4), 10);
-}
-function crypto_key_getNamedCurve(alg) {
-    switch (alg) {
-        case 'ES256':
-            return 'P-256';
-        case 'ES384':
-            return 'P-384';
-        case 'ES512':
-            return 'P-521';
-        default:
-            throw new Error('unreachable');
-    }
-}
-function checkUsage(key, usages) {
-    if (usages.length && !usages.some((expected) => key.usages.includes(expected))) {
-        let msg = 'CryptoKey does not support this operation, its usages must include ';
-        if (usages.length > 2) {
-            const last = usages.pop();
-            msg += `one of ${usages.join(', ')}, or ${last}.`;
-        }
-        else if (usages.length === 2) {
-            msg += `one of ${usages[0]} or ${usages[1]}.`;
-        }
-        else {
-            msg += `${usages[0]}.`;
-        }
-        throw new TypeError(msg);
-    }
-}
-function checkSigCryptoKey(key, alg, ...usages) {
-    switch (alg) {
-        case 'HS256':
-        case 'HS384':
-        case 'HS512': {
-            if (!isAlgorithm(key.algorithm, 'HMAC'))
-                throw unusable('HMAC');
-            const expected = parseInt(alg.slice(2), 10);
-            const actual = getHashLength(key.algorithm.hash);
-            if (actual !== expected)
-                throw unusable(`SHA-${expected}`, 'algorithm.hash');
-            break;
-        }
-        case 'RS256':
-        case 'RS384':
-        case 'RS512': {
-            if (!isAlgorithm(key.algorithm, 'RSASSA-PKCS1-v1_5'))
-                throw unusable('RSASSA-PKCS1-v1_5');
-            const expected = parseInt(alg.slice(2), 10);
-            const actual = getHashLength(key.algorithm.hash);
-            if (actual !== expected)
-                throw unusable(`SHA-${expected}`, 'algorithm.hash');
-            break;
-        }
-        case 'PS256':
-        case 'PS384':
-        case 'PS512': {
-            if (!isAlgorithm(key.algorithm, 'RSA-PSS'))
-                throw unusable('RSA-PSS');
-            const expected = parseInt(alg.slice(2), 10);
-            const actual = getHashLength(key.algorithm.hash);
-            if (actual !== expected)
-                throw unusable(`SHA-${expected}`, 'algorithm.hash');
-            break;
-        }
-        case 'EdDSA': {
-            if (key.algorithm.name !== 'Ed25519' && key.algorithm.name !== 'Ed448') {
-                throw unusable('Ed25519 or Ed448');
-            }
-            break;
-        }
-        case 'Ed25519': {
-            if (!isAlgorithm(key.algorithm, 'Ed25519'))
-                throw unusable('Ed25519');
-            break;
-        }
-        case 'ES256':
-        case 'ES384':
-        case 'ES512': {
-            if (!isAlgorithm(key.algorithm, 'ECDSA'))
-                throw unusable('ECDSA');
-            const expected = crypto_key_getNamedCurve(alg);
-            const actual = key.algorithm.namedCurve;
-            if (actual !== expected)
-                throw unusable(expected, 'algorithm.namedCurve');
-            break;
-        }
-        default:
-            throw new TypeError('CryptoKey does not support this operation');
-    }
-    checkUsage(key, usages);
-}
-function checkEncCryptoKey(key, alg, ...usages) {
-    switch (alg) {
-        case 'A128GCM':
-        case 'A192GCM':
-        case 'A256GCM': {
-            if (!isAlgorithm(key.algorithm, 'AES-GCM'))
-                throw unusable('AES-GCM');
-            const expected = parseInt(alg.slice(1, 4), 10);
-            const actual = key.algorithm.length;
-            if (actual !== expected)
-                throw unusable(expected, 'algorithm.length');
-            break;
-        }
-        case 'A128KW':
-        case 'A192KW':
-        case 'A256KW': {
-            if (!isAlgorithm(key.algorithm, 'AES-KW'))
-                throw unusable('AES-KW');
-            const expected = parseInt(alg.slice(1, 4), 10);
-            const actual = key.algorithm.length;
-            if (actual !== expected)
-                throw unusable(expected, 'algorithm.length');
-            break;
-        }
-        case 'ECDH': {
-            switch (key.algorithm.name) {
-                case 'ECDH':
-                case 'X25519':
-                case 'X448':
-                    break;
-                default:
-                    throw unusable('ECDH, X25519, or X448');
-            }
-            break;
-        }
-        case 'PBES2-HS256+A128KW':
-        case 'PBES2-HS384+A192KW':
-        case 'PBES2-HS512+A256KW':
-            if (!isAlgorithm(key.algorithm, 'PBKDF2'))
-                throw unusable('PBKDF2');
-            break;
-        case 'RSA-OAEP':
-        case 'RSA-OAEP-256':
-        case 'RSA-OAEP-384':
-        case 'RSA-OAEP-512': {
-            if (!isAlgorithm(key.algorithm, 'RSA-OAEP'))
-                throw unusable('RSA-OAEP');
-            const expected = parseInt(alg.slice(9), 10) || 1;
-            const actual = getHashLength(key.algorithm.hash);
-            if (actual !== expected)
-                throw unusable(`SHA-${expected}`, 'algorithm.hash');
-            break;
-        }
-        default:
-            throw new TypeError('CryptoKey does not support this operation');
-    }
-    checkUsage(key, usages);
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/get_sign_verify_key.js
-
-
-
-
-
-
-function getSignVerifyKey(alg, key, usage) {
-    if (key instanceof Uint8Array) {
-        if (!alg.startsWith('HS')) {
-            throw new TypeError(invalid_key_input(key, ...is_key_like_types));
-        }
-        return (0,external_node_crypto_namespaceObject.createSecretKey)(key);
-    }
-    if (key instanceof external_node_crypto_namespaceObject.KeyObject) {
-        return key;
-    }
-    if (webcrypto_isCryptoKey(key)) {
-        checkSigCryptoKey(key, alg, usage);
-        return external_node_crypto_namespaceObject.KeyObject.from(key);
-    }
-    if (isJWK(key)) {
-        if (alg.startsWith('HS')) {
-            return (0,external_node_crypto_namespaceObject.createSecretKey)(Buffer.from(key.k, 'base64url'));
-        }
-        return key;
-    }
-    throw new TypeError(invalid_key_input(key, ...is_key_like_types, 'Uint8Array', 'JSON Web Key'));
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/runtime/sign.js
-
-
-
-
-
-
-const oneShotSign = (0,external_node_util_namespaceObject.promisify)(external_node_crypto_namespaceObject.sign);
-const sign = async (alg, key, data) => {
-    const k = getSignVerifyKey(alg, key, 'sign');
-    if (alg.startsWith('HS')) {
-        const hmac = external_node_crypto_namespaceObject.createHmac(hmacDigest(alg), k);
-        hmac.update(data);
-        return hmac.digest();
-    }
-    return oneShotSign(dsaDigest(alg), data, keyForCrypto(alg, k));
-};
-/* harmony default export */ const runtime_sign = (sign);
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/is_disjoint.js
-const isDisjoint = (...headers) => {
-    const sources = headers.filter(Boolean);
-    if (sources.length === 0 || sources.length === 1) {
-        return true;
-    }
-    let acc;
-    for (const header of sources) {
-        const parameters = Object.keys(header);
-        if (!acc || acc.size === 0) {
-            acc = new Set(parameters);
-            continue;
-        }
-        for (const parameter of parameters) {
-            if (acc.has(parameter)) {
-                return false;
-            }
-            acc.add(parameter);
-        }
-    }
-    return true;
-};
-/* harmony default export */ const is_disjoint = (isDisjoint);
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/buffer_utils.js
-
-const encoder = new TextEncoder();
-const buffer_utils_decoder = new TextDecoder();
-const MAX_INT32 = (/* unused pure expression or super */ null && (2 ** 32));
-function concat(...buffers) {
-    const size = buffers.reduce((acc, { length }) => acc + length, 0);
-    const buf = new Uint8Array(size);
-    let i = 0;
-    for (const buffer of buffers) {
-        buf.set(buffer, i);
-        i += buffer.length;
-    }
-    return buf;
-}
-function p2s(alg, p2sInput) {
-    return concat(encoder.encode(alg), new Uint8Array([0]), p2sInput);
-}
-function writeUInt32BE(buf, value, offset) {
-    if (value < 0 || value >= MAX_INT32) {
-        throw new RangeError(`value must be >= 0 and <= ${MAX_INT32 - 1}. Received ${value}`);
-    }
-    buf.set([value >>> 24, value >>> 16, value >>> 8, value & 0xff], offset);
-}
-function uint64be(value) {
-    const high = Math.floor(value / MAX_INT32);
-    const low = value % MAX_INT32;
-    const buf = new Uint8Array(8);
-    writeUInt32BE(buf, high, 0);
-    writeUInt32BE(buf, low, 4);
-    return buf;
-}
-function uint32be(value) {
-    const buf = new Uint8Array(4);
-    writeUInt32BE(buf, value);
-    return buf;
-}
-function lengthAndInput(input) {
-    return concat(uint32be(input.length), input);
-}
-async function concatKdf(secret, bits, value) {
-    const iterations = Math.ceil((bits >> 3) / 32);
-    const res = new Uint8Array(iterations * 32);
-    for (let iter = 0; iter < iterations; iter++) {
-        const buf = new Uint8Array(4 + secret.length + value.length);
-        buf.set(uint32be(iter + 1));
-        buf.set(secret, 4);
-        buf.set(value, 4 + secret.length);
-        res.set(await digest('sha256', buf), iter * 32);
-    }
-    return res.slice(0, bits >> 3);
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/check_key_type.js
-
-
-
-const tag = (key) => key?.[Symbol.toStringTag];
-const jwkMatchesOp = (alg, key, usage) => {
-    if (key.use !== undefined && key.use !== 'sig') {
-        throw new TypeError('Invalid key for this operation, when present its use must be sig');
-    }
-    if (key.key_ops !== undefined && key.key_ops.includes?.(usage) !== true) {
-        throw new TypeError(`Invalid key for this operation, when present its key_ops must include ${usage}`);
-    }
-    if (key.alg !== undefined && key.alg !== alg) {
-        throw new TypeError(`Invalid key for this operation, when present its alg must be ${alg}`);
-    }
-    return true;
-};
-const symmetricTypeCheck = (alg, key, usage, allowJwk) => {
-    if (key instanceof Uint8Array)
-        return;
-    if (allowJwk && isJWK(key)) {
-        if (isSecretJWK(key) && jwkMatchesOp(alg, key, usage))
-            return;
-        throw new TypeError(`JSON Web Key for symmetric algorithms must have JWK "kty" (Key Type) equal to "oct" and the JWK "k" (Key Value) present`);
-    }
-    if (!is_key_like(key)) {
-        throw new TypeError(withAlg(alg, key, ...is_key_like_types, 'Uint8Array', allowJwk ? 'JSON Web Key' : null));
-    }
-    if (key.type !== 'secret') {
-        throw new TypeError(`${tag(key)} instances for symmetric algorithms must be of type "secret"`);
-    }
-};
-const asymmetricTypeCheck = (alg, key, usage, allowJwk) => {
-    if (allowJwk && isJWK(key)) {
-        switch (usage) {
-            case 'sign':
-                if (isPrivateJWK(key) && jwkMatchesOp(alg, key, usage))
-                    return;
-                throw new TypeError(`JSON Web Key for this operation be a private JWK`);
-            case 'verify':
-                if (isPublicJWK(key) && jwkMatchesOp(alg, key, usage))
-                    return;
-                throw new TypeError(`JSON Web Key for this operation be a public JWK`);
-        }
-    }
-    if (!is_key_like(key)) {
-        throw new TypeError(withAlg(alg, key, ...is_key_like_types, allowJwk ? 'JSON Web Key' : null));
-    }
-    if (key.type === 'secret') {
-        throw new TypeError(`${tag(key)} instances for asymmetric algorithms must not be of type "secret"`);
-    }
-    if (usage === 'sign' && key.type === 'public') {
-        throw new TypeError(`${tag(key)} instances for asymmetric algorithm signing must be of type "private"`);
-    }
-    if (usage === 'decrypt' && key.type === 'public') {
-        throw new TypeError(`${tag(key)} instances for asymmetric algorithm decryption must be of type "private"`);
-    }
-    if (key.algorithm && usage === 'verify' && key.type === 'private') {
-        throw new TypeError(`${tag(key)} instances for asymmetric algorithm verifying must be of type "public"`);
-    }
-    if (key.algorithm && usage === 'encrypt' && key.type === 'private') {
-        throw new TypeError(`${tag(key)} instances for asymmetric algorithm encryption must be of type "public"`);
-    }
-};
-function checkKeyType(allowJwk, alg, key, usage) {
-    const symmetric = alg.startsWith('HS') ||
-        alg === 'dir' ||
-        alg.startsWith('PBES2') ||
-        /^A\d{3}(?:GCM)?KW$/.test(alg);
-    if (symmetric) {
-        symmetricTypeCheck(alg, key, usage, allowJwk);
-    }
-    else {
-        asymmetricTypeCheck(alg, key, usage, allowJwk);
-    }
-}
-/* harmony default export */ const check_key_type = (checkKeyType.bind(undefined, false));
-const checkKeyTypeWithJwk = checkKeyType.bind(undefined, true);
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/validate_crit.js
-
-function validateCrit(Err, recognizedDefault, recognizedOption, protectedHeader, joseHeader) {
-    if (joseHeader.crit !== undefined && protectedHeader?.crit === undefined) {
-        throw new Err('"crit" (Critical) Header Parameter MUST be integrity protected');
-    }
-    if (!protectedHeader || protectedHeader.crit === undefined) {
-        return new Set();
-    }
-    if (!Array.isArray(protectedHeader.crit) ||
-        protectedHeader.crit.length === 0 ||
-        protectedHeader.crit.some((input) => typeof input !== 'string' || input.length === 0)) {
-        throw new Err('"crit" (Critical) Header Parameter MUST be an array of non-empty strings when present');
-    }
-    let recognized;
-    if (recognizedOption !== undefined) {
-        recognized = new Map([...Object.entries(recognizedOption), ...recognizedDefault.entries()]);
-    }
-    else {
-        recognized = recognizedDefault;
-    }
-    for (const parameter of protectedHeader.crit) {
-        if (!recognized.has(parameter)) {
-            throw new errors_JOSENotSupported(`Extension Header Parameter "${parameter}" is not recognized`);
-        }
-        if (joseHeader[parameter] === undefined) {
-            throw new Err(`Extension Header Parameter "${parameter}" is missing`);
-        }
-        if (recognized.get(parameter) && protectedHeader[parameter] === undefined) {
-            throw new Err(`Extension Header Parameter "${parameter}" MUST be integrity protected`);
-        }
-    }
-    return new Set(protectedHeader.crit);
-}
-/* harmony default export */ const validate_crit = (validateCrit);
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/jws/flattened/sign.js
-
-
-
-
-
-
-
-class FlattenedSign {
-    _payload;
-    _protectedHeader;
-    _unprotectedHeader;
-    constructor(payload) {
-        if (!(payload instanceof Uint8Array)) {
-            throw new TypeError('payload must be an instance of Uint8Array');
-        }
-        this._payload = payload;
-    }
-    setProtectedHeader(protectedHeader) {
-        if (this._protectedHeader) {
-            throw new TypeError('setProtectedHeader can only be called once');
-        }
-        this._protectedHeader = protectedHeader;
-        return this;
-    }
-    setUnprotectedHeader(unprotectedHeader) {
-        if (this._unprotectedHeader) {
-            throw new TypeError('setUnprotectedHeader can only be called once');
-        }
-        this._unprotectedHeader = unprotectedHeader;
-        return this;
-    }
-    async sign(key, options) {
-        if (!this._protectedHeader && !this._unprotectedHeader) {
-            throw new JWSInvalid('either setProtectedHeader or setUnprotectedHeader must be called before #sign()');
-        }
-        if (!is_disjoint(this._protectedHeader, this._unprotectedHeader)) {
-            throw new JWSInvalid('JWS Protected and JWS Unprotected Header Parameter names must be disjoint');
-        }
-        const joseHeader = {
-            ...this._protectedHeader,
-            ...this._unprotectedHeader,
-        };
-        const extensions = validate_crit(JWSInvalid, new Map([['b64', true]]), options?.crit, this._protectedHeader, joseHeader);
-        let b64 = true;
-        if (extensions.has('b64')) {
-            b64 = this._protectedHeader.b64;
-            if (typeof b64 !== 'boolean') {
-                throw new JWSInvalid('The "b64" (base64url-encode payload) Header Parameter must be a boolean');
-            }
-        }
-        const { alg } = joseHeader;
-        if (typeof alg !== 'string' || !alg) {
-            throw new JWSInvalid('JWS "alg" (Algorithm) Header Parameter missing or invalid');
-        }
-        checkKeyTypeWithJwk(alg, key, 'sign');
-        let payload = this._payload;
-        if (b64) {
-            payload = encoder.encode(encode(payload));
-        }
-        let protectedHeader;
-        if (this._protectedHeader) {
-            protectedHeader = encoder.encode(encode(JSON.stringify(this._protectedHeader)));
-        }
-        else {
-            protectedHeader = encoder.encode('');
-        }
-        const data = concat(protectedHeader, encoder.encode('.'), payload);
-        const signature = await runtime_sign(alg, key, data);
-        const jws = {
-            signature: encode(signature),
-            payload: '',
-        };
-        if (b64) {
-            jws.payload = buffer_utils_decoder.decode(payload);
-        }
-        if (this._unprotectedHeader) {
-            jws.header = this._unprotectedHeader;
-        }
-        if (this._protectedHeader) {
-            jws.protected = buffer_utils_decoder.decode(protectedHeader);
-        }
-        return jws;
-    }
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/jws/compact/sign.js
-
-class CompactSign {
-    _flattened;
-    constructor(payload) {
-        this._flattened = new FlattenedSign(payload);
-    }
-    setProtectedHeader(protectedHeader) {
-        this._flattened.setProtectedHeader(protectedHeader);
-        return this;
-    }
-    async sign(key, options) {
-        const jws = await this._flattened.sign(key, options);
-        if (jws.payload === undefined) {
-            throw new TypeError('use the flattened module for creating JWS with b64: false');
-        }
-        return `${jws.protected}.${jws.payload}.${jws.signature}`;
-    }
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/epoch.js
-/* harmony default export */ const epoch = ((date) => Math.floor(date.getTime() / 1000));
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/lib/secs.js
-const minute = 60;
-const hour = minute * 60;
-const day = hour * 24;
-const week = day * 7;
-const year = day * 365.25;
-const REGEX = /^(\+|\-)? ?(\d+|\d+\.\d+) ?(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)(?: (ago|from now))?$/i;
-/* harmony default export */ const secs = ((str) => {
-    const matched = REGEX.exec(str);
-    if (!matched || (matched[4] && matched[1])) {
-        throw new TypeError('Invalid time period format');
-    }
-    const value = parseFloat(matched[2]);
-    const unit = matched[3].toLowerCase();
-    let numericDate;
-    switch (unit) {
-        case 'sec':
-        case 'secs':
-        case 'second':
-        case 'seconds':
-        case 's':
-            numericDate = Math.round(value);
-            break;
-        case 'minute':
-        case 'minutes':
-        case 'min':
-        case 'mins':
-        case 'm':
-            numericDate = Math.round(value * minute);
-            break;
-        case 'hour':
-        case 'hours':
-        case 'hr':
-        case 'hrs':
-        case 'h':
-            numericDate = Math.round(value * hour);
-            break;
-        case 'day':
-        case 'days':
-        case 'd':
-            numericDate = Math.round(value * day);
-            break;
-        case 'week':
-        case 'weeks':
-        case 'w':
-            numericDate = Math.round(value * week);
-            break;
-        default:
-            numericDate = Math.round(value * year);
-            break;
-    }
-    if (matched[1] === '-' || matched[4] === 'ago') {
-        return -numericDate;
-    }
-    return numericDate;
-});
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/jwt/produce.js
-
-
-
-function validateInput(label, input) {
-    if (!Number.isFinite(input)) {
-        throw new TypeError(`Invalid ${label} input`);
-    }
-    return input;
-}
-class ProduceJWT {
-    _payload;
-    constructor(payload = {}) {
-        if (!is_object_isObject(payload)) {
-            throw new TypeError('JWT Claims Set MUST be an object');
-        }
-        this._payload = payload;
-    }
-    setIssuer(issuer) {
-        this._payload = { ...this._payload, iss: issuer };
-        return this;
-    }
-    setSubject(subject) {
-        this._payload = { ...this._payload, sub: subject };
-        return this;
-    }
-    setAudience(audience) {
-        this._payload = { ...this._payload, aud: audience };
-        return this;
-    }
-    setJti(jwtId) {
-        this._payload = { ...this._payload, jti: jwtId };
-        return this;
-    }
-    setNotBefore(input) {
-        if (typeof input === 'number') {
-            this._payload = { ...this._payload, nbf: validateInput('setNotBefore', input) };
-        }
-        else if (input instanceof Date) {
-            this._payload = { ...this._payload, nbf: validateInput('setNotBefore', epoch(input)) };
-        }
-        else {
-            this._payload = { ...this._payload, nbf: epoch(new Date()) + secs(input) };
-        }
-        return this;
-    }
-    setExpirationTime(input) {
-        if (typeof input === 'number') {
-            this._payload = { ...this._payload, exp: validateInput('setExpirationTime', input) };
-        }
-        else if (input instanceof Date) {
-            this._payload = { ...this._payload, exp: validateInput('setExpirationTime', epoch(input)) };
-        }
-        else {
-            this._payload = { ...this._payload, exp: epoch(new Date()) + secs(input) };
-        }
-        return this;
-    }
-    setIssuedAt(input) {
-        if (typeof input === 'undefined') {
-            this._payload = { ...this._payload, iat: epoch(new Date()) };
-        }
-        else if (input instanceof Date) {
-            this._payload = { ...this._payload, iat: validateInput('setIssuedAt', epoch(input)) };
-        }
-        else if (typeof input === 'string') {
-            this._payload = {
-                ...this._payload,
-                iat: validateInput('setIssuedAt', epoch(new Date()) + secs(input)),
-            };
-        }
-        else {
-            this._payload = { ...this._payload, iat: validateInput('setIssuedAt', input) };
-        }
-        return this;
-    }
-}
-
-;// CONCATENATED MODULE: ./node_modules/jose/dist/node/esm/jwt/sign.js
-
-
-
-
-class SignJWT extends ProduceJWT {
-    _protectedHeader;
-    setProtectedHeader(protectedHeader) {
-        this._protectedHeader = protectedHeader;
-        return this;
-    }
-    async sign(key, options) {
-        const sig = new CompactSign(encoder.encode(JSON.stringify(this._payload)));
-        sig.setProtectedHeader(this._protectedHeader);
-        if (Array.isArray(this._protectedHeader?.crit) &&
-            this._protectedHeader.crit.includes('b64') &&
-            this._protectedHeader.b64 === false) {
-            throw new JWTInvalid('JWTs MUST NOT use unencoded payload');
-        }
-        return sig.sign(key, options);
-    }
-}
-
 ;// CONCATENATED MODULE: ./src/appstoreconnect.ts
 
 const APP_STORE_CONNECT_API_BASE_URL = "https://api.appstoreconnect.apple.com";
@@ -10126,28 +8928,31 @@ class AppStoreConnectApiError extends Error {
     }
 }
 function getAppStoreConnectCredentialsFromEnv(env = process.env) {
-    const keyId = appstoreconnect_requiredEnv(env, "ASC_KEY_ID");
-    const issuerId = appstoreconnect_requiredEnv(env, "ASC_ISSUER_ID");
-    const privateKey = normalizePrivateKey(appstoreconnect_requiredEnv(env, "ASC_PRIVATE_KEY"));
     return {
-        keyId,
-        issuerId,
-        privateKey
+        keyId: appstoreconnect_requiredEnv(env, "ASC_KEY_ID"),
+        issuerId: appstoreconnect_requiredEnv(env, "ASC_ISSUER_ID"),
+        privateKey: normalizePrivateKey(appstoreconnect_requiredEnv(env, "ASC_PRIVATE_KEY"))
     };
 }
 async function createAppStoreConnectJwt(credentials, now = Math.floor(Date.now() / 1000)) {
-    const key = await importPKCS8(credentials.privateKey, "ES256");
-    return new SignJWT({})
-        .setProtectedHeader({
+    const header = {
         alg: "ES256",
         kid: credentials.keyId,
         typ: "JWT"
-    })
-        .setIssuer(credentials.issuerId)
-        .setAudience(APP_STORE_CONNECT_AUDIENCE)
-        .setIssuedAt(now)
-        .setExpirationTime(now + TOKEN_TTL_SECONDS)
-        .sign(key);
+    };
+    const payload = {
+        iss: credentials.issuerId,
+        aud: APP_STORE_CONNECT_AUDIENCE,
+        iat: now,
+        exp: now + TOKEN_TTL_SECONDS
+    };
+    const signingInput = `${base64UrlJson(header)}.${base64UrlJson(payload)}`;
+    const privateKey = (0,external_node_crypto_namespaceObject.createPrivateKey)(credentials.privateKey);
+    const signature = (0,external_node_crypto_namespaceObject.sign)("sha256", Buffer.from(signingInput), {
+        key: privateKey,
+        dsaEncoding: "ieee-p1363"
+    });
+    return `${signingInput}.${base64Url(signature)}`;
 }
 class AppStoreConnectApiClient {
     credentials;
@@ -10160,6 +8965,7 @@ class AppStoreConnectApiClient {
         const body = {
             data: {
                 type: "ciBuildRuns",
+                attributes: {},
                 relationships: {
                     workflow: {
                         data: {
@@ -10167,31 +8973,34 @@ class AppStoreConnectApiClient {
                             id: input.workflowId
                         }
                     }
-                    // TODO: Confirm the exact App Store Connect relationship required for
-                    // selecting a source branch or tag. The public ciBuildRuns API models
-                    // branch references as App Store Connect resources, not arbitrary shell
-                    // values, so this client must not pass user-controlled commands here.
                 }
             }
         };
-        const data = await this.requestJson("/v1/ciBuildRuns", {
+        const response = await this.requestJson("/v1/ciBuildRuns", {
             method: "POST",
             body: JSON.stringify(body)
         });
-        return normalizeBuildRun(data);
+        return normalizeBuildRun(response.data);
     }
     async listBuildRuns(input) {
         const limit = Math.max(1, Math.min(input.limit, 20));
-        const data = await this.requestJson(`/v1/ciBuildRuns?limit=${limit}`, {
+        const params = new URLSearchParams({
+            limit: String(limit),
+            include: "workflow"
+        });
+        const response = await this.requestJson(`/v1/ciBuildRuns?${params.toString()}`, {
             method: "GET"
         });
-        return Array.isArray(data.data) ? data.data.map((run) => normalizeBuildRun({ data: run })) : [];
+        return response.data.map((run) => normalizeBuildRun(run));
     }
     async getBuildRun(id) {
-        const data = await this.requestJson(`/v1/ciBuildRuns/${encodeURIComponent(id)}`, {
+        const params = new URLSearchParams({
+            include: "workflow"
+        });
+        const response = await this.requestJson(`/v1/ciBuildRuns/${encodeURIComponent(id)}?${params.toString()}`, {
             method: "GET"
         });
-        return normalizeBuildRun(data);
+        return normalizeBuildRun(response.data);
     }
     async requestJson(path, init) {
         const token = await createAppStoreConnectJwt(this.credentials);
@@ -10199,8 +9008,8 @@ class AppStoreConnectApiClient {
             ...init,
             headers: {
                 authorization: `Bearer ${token}`,
-                "content-type": "application/json",
                 accept: "application/json",
+                "content-type": "application/json",
                 ...init.headers
             }
         });
@@ -10216,8 +9025,8 @@ class MockAppStoreConnectClient {
         const run = {
             id: `mock-${this.runs.length + 1}`,
             workflowId: input.workflowId,
-            branch: input.branch,
-            status: "QUEUED",
+            status: "PENDING",
+            startReason: "MANUAL",
             createdDate: new Date().toISOString()
         };
         this.runs.unshift(run);
@@ -10234,6 +9043,23 @@ class MockAppStoreConnectClient {
         return run;
     }
 }
+function normalizeBuildRun(run) {
+    const attributes = run.attributes ?? {};
+    return {
+        id: run.id ?? "unknown",
+        number: attributes.number,
+        workflowId: run.relationships?.workflow?.data?.id,
+        status: optionalString(attributes.executionProgress),
+        result: optionalString(attributes.completionStatus),
+        startReason: optionalString(attributes.startReason),
+        createdDate: optionalString(attributes.createdDate),
+        startedDate: optionalString(attributes.startedDate),
+        finishedDate: optionalString(attributes.finishedDate),
+        sourceCommitSha: optionalString(attributes.sourceCommit?.commitSha),
+        sourceCommitMessage: optionalString(attributes.sourceCommit?.message),
+        webUrl: optionalString(run.links?.self)
+    };
+}
 function appstoreconnect_requiredEnv(env, name) {
     const value = env[name];
     if (!value || value.trim().length === 0) {
@@ -10244,23 +9070,18 @@ function appstoreconnect_requiredEnv(env, name) {
 function normalizePrivateKey(value) {
     return value.includes("\\n") ? value.replace(/\\n/g, "\n") : value;
 }
-function normalizeBuildRun(payload) {
-    const data = isRecord(payload.data) ? payload.data : payload;
-    const attributes = isRecord(data.attributes) ? data.attributes : {};
-    const links = isRecord(data.links) ? data.links : {};
-    return {
-        id: typeof data.id === "string" ? data.id : "unknown",
-        status: optionalString(attributes.executionProgress) ?? optionalString(attributes.status),
-        result: optionalString(attributes.completionStatus) ?? optionalString(attributes.result),
-        webUrl: optionalString(links.self),
-        createdDate: optionalString(attributes.createdDate)
-    };
-}
 function optionalString(value) {
     return typeof value === "string" && value.length > 0 ? value : undefined;
 }
-function isRecord(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
+function base64UrlJson(value) {
+    return base64Url(Buffer.from(JSON.stringify(value)));
+}
+function base64Url(value) {
+    return value
+        .toString("base64")
+        .replace(/=/g, "")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_");
 }
 
 ;// CONCATENATED MODULE: ./src/commands.ts
@@ -10350,18 +9171,18 @@ async function loadConfig(configPath = ".agent-xcode.yml", cwd = process.cwd()) 
     return validateConfig(parsed);
 }
 function validateConfig(value) {
-    if (!config_isRecord(value)) {
+    if (!isRecord(value)) {
         throw new ConfigError("Configuration must be a YAML object.");
     }
     const xcodeCloud = value.xcodeCloud;
-    if (!config_isRecord(xcodeCloud)) {
+    if (!isRecord(xcodeCloud)) {
         throw new ConfigError("Configuration must include xcodeCloud.");
     }
     const buildWorkflowId = requiredString(xcodeCloud.buildWorkflowId, "xcodeCloud.buildWorkflowId");
     const testflightWorkflowId = requiredString(xcodeCloud.testflightWorkflowId, "xcodeCloud.testflightWorkflowId");
     const defaultBranch = requiredString(xcodeCloud.defaultBranch, "xcodeCloud.defaultBranch");
     const agents = value.agents;
-    if (!config_isRecord(agents)) {
+    if (!isRecord(agents)) {
         throw new ConfigError("Configuration must include agents.");
     }
     const defaultAgent = requiredString(agents.default, "agents.default");
@@ -10380,7 +9201,7 @@ function validateConfig(value) {
     if (!validatedAgents[defaultAgent].enabled) {
         throw new ConfigError(`Default agent "${defaultAgent}" must be enabled.`);
     }
-    const permissions = config_isRecord(value.permissions) ? value.permissions : {};
+    const permissions = isRecord(value.permissions) ? value.permissions : {};
     const requireMaintainerForTestFlight = optionalBoolean(permissions.requireMaintainerForTestFlight, "permissions.requireMaintainerForTestFlight", true);
     return {
         xcodeCloud: {
@@ -10395,7 +9216,7 @@ function validateConfig(value) {
     };
 }
 function validateAgentConfig(value, pathName) {
-    if (!config_isRecord(value)) {
+    if (!isRecord(value)) {
         throw new ConfigError(`Configuration must include ${pathName}.`);
     }
     return {
@@ -10432,7 +9253,7 @@ function optionalBoolean(value, pathName, defaultValue) {
     }
     return value;
 }
-function config_isRecord(value) {
+function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isSupportedAgentName(value) {
@@ -14459,6 +13280,35 @@ async function getCollaboratorPermission(octokit, repo, username) {
     });
     return response.data.permission;
 }
+async function getPullRequestRef(octokit, repo, pullNumber) {
+    const response = await octokit.pulls.get({
+        owner: repo.owner,
+        repo: repo.repo,
+        pull_number: pullNumber
+    });
+    return {
+        headRef: response.data.head.ref,
+        headSha: response.data.head.sha,
+        htmlUrl: response.data.html_url
+    };
+}
+async function listCheckRunsForRef(octokit, repo, ref, limit) {
+    const response = await octokit.checks.listForRef({
+        owner: repo.owner,
+        repo: repo.repo,
+        ref,
+        per_page: Math.max(1, Math.min(limit, 20))
+    });
+    return response.data.check_runs.map((run) => ({
+        name: run.name,
+        status: run.status,
+        conclusion: run.conclusion ?? undefined,
+        detailsUrl: run.details_url ?? undefined,
+        startedAt: run.started_at ?? undefined,
+        completedAt: run.completed_at ?? undefined,
+        appName: run.app?.name
+    }));
+}
 
 ;// CONCATENATED MODULE: ./src/permissions.ts
 
@@ -14526,10 +13376,9 @@ async function run() {
     const ascClient = createAppStoreConnectClient();
     if (command.action === "build") {
         const runResult = await ascClient.startBuildRun({
-            workflowId: config.xcodeCloud.buildWorkflowId,
-            branch: config.xcodeCloud.defaultBranch
+            workflowId: config.xcodeCloud.buildWorkflowId
         });
-        await postIssueComment(octokit, repo, issueNumber, formatStartedBuildComment("build", runResult));
+        await postIssueComment(octokit, repo, issueNumber, formatStartedBuildComment("build", runResult, config.xcodeCloud.buildWorkflowId));
         return;
     }
     if (command.action === "testflight") {
@@ -14544,10 +13393,9 @@ async function run() {
             username
         });
         const runResult = await ascClient.startBuildRun({
-            workflowId: config.xcodeCloud.testflightWorkflowId,
-            branch: config.xcodeCloud.defaultBranch
+            workflowId: config.xcodeCloud.testflightWorkflowId
         });
-        await postIssueComment(octokit, repo, issueNumber, formatStartedBuildComment("TestFlight", runResult));
+        await postIssueComment(octokit, repo, issueNumber, formatStartedBuildComment("TestFlight", runResult, config.xcodeCloud.testflightWorkflowId));
         return;
     }
     const limit = parseStatusLimit(getInput("status-limit", "5"));
@@ -14558,10 +13406,17 @@ function createAppStoreConnectClient() {
     const credentials = getAppStoreConnectCredentialsFromEnv();
     return new AppStoreConnectApiClient(credentials);
 }
-function formatStartedBuildComment(kind, runResult) {
+function formatStartedBuildComment(kind, runResult, workflowId) {
     const lines = [`Xcode Cloud ${kind} workflow started.`, "", `Build run: ${runResult.id}`];
+    if (runResult.number !== undefined) {
+        lines.push(`Number: ${runResult.number}`);
+    }
+    lines.push(`Workflow: ${runResult.workflowId ?? workflowId}`);
     if (runResult.status) {
         lines.push(`Status: ${runResult.status}`);
+    }
+    if (runResult.result) {
+        lines.push(`Result: ${runResult.result}`);
     }
     if (runResult.webUrl) {
         lines.push(`Details: ${runResult.webUrl}`);
@@ -14576,9 +13431,10 @@ function formatStatusComment(runs) {
     for (const run of runs) {
         const status = run.status ?? "unknown";
         const result = run.result ? `, result: ${run.result}` : "";
+        const workflow = run.workflowId ? `, workflow: ${run.workflowId}` : "";
         const created = run.createdDate ? `, created: ${run.createdDate}` : "";
         const details = run.webUrl ? `, details: ${run.webUrl}` : "";
-        lines.push(`- ${run.id}: ${status}${result}${created}${details}`);
+        lines.push(`- ${run.id}: ${status}${result}${workflow}${created}${details}`);
     }
     return lines.join("\n");
 }

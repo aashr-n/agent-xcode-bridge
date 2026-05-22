@@ -8,7 +8,12 @@ import {
 } from "./appstoreconnect.js";
 import { parseCommand } from "./commands.js";
 import { loadConfig } from "./config.js";
-import { createGitHubClient, getIssueTask, postIssueComment, type RepoRef } from "./github.js";
+import {
+  createGitHubClient,
+  getIssueTask,
+  postIssueComment,
+  type RepoRef
+} from "./github.js";
 import { assertCanStartTestFlight } from "./permissions.js";
 
 async function run(): Promise<void> {
@@ -54,11 +59,15 @@ async function run(): Promise<void> {
 
   if (command.action === "build") {
     const runResult = await ascClient.startBuildRun({
-      workflowId: config.xcodeCloud.buildWorkflowId,
-      branch: config.xcodeCloud.defaultBranch
+      workflowId: config.xcodeCloud.buildWorkflowId
     });
 
-    await postIssueComment(octokit, repo, issueNumber, formatStartedBuildComment("build", runResult));
+    await postIssueComment(
+      octokit,
+      repo,
+      issueNumber,
+      formatStartedBuildComment("build", runResult, config.xcodeCloud.buildWorkflowId)
+    );
     return;
   }
 
@@ -76,11 +85,15 @@ async function run(): Promise<void> {
     });
 
     const runResult = await ascClient.startBuildRun({
-      workflowId: config.xcodeCloud.testflightWorkflowId,
-      branch: config.xcodeCloud.defaultBranch
+      workflowId: config.xcodeCloud.testflightWorkflowId
     });
 
-    await postIssueComment(octokit, repo, issueNumber, formatStartedBuildComment("TestFlight", runResult));
+    await postIssueComment(
+      octokit,
+      repo,
+      issueNumber,
+      formatStartedBuildComment("TestFlight", runResult, config.xcodeCloud.testflightWorkflowId)
+    );
     return;
   }
 
@@ -94,11 +107,21 @@ function createAppStoreConnectClient(): AppStoreConnectClient {
   return new AppStoreConnectApiClient(credentials);
 }
 
-function formatStartedBuildComment(kind: "build" | "TestFlight", runResult: CiBuildRun): string {
+function formatStartedBuildComment(kind: "build" | "TestFlight", runResult: CiBuildRun, workflowId: string): string {
   const lines = [`Xcode Cloud ${kind} workflow started.`, "", `Build run: ${runResult.id}`];
+
+  if (runResult.number !== undefined) {
+    lines.push(`Number: ${runResult.number}`);
+  }
+
+  lines.push(`Workflow: ${runResult.workflowId ?? workflowId}`);
 
   if (runResult.status) {
     lines.push(`Status: ${runResult.status}`);
+  }
+
+  if (runResult.result) {
+    lines.push(`Result: ${runResult.result}`);
   }
 
   if (runResult.webUrl) {
@@ -118,9 +141,10 @@ function formatStatusComment(runs: CiBuildRun[]): string {
   for (const run of runs) {
     const status = run.status ?? "unknown";
     const result = run.result ? `, result: ${run.result}` : "";
+    const workflow = run.workflowId ? `, workflow: ${run.workflowId}` : "";
     const created = run.createdDate ? `, created: ${run.createdDate}` : "";
     const details = run.webUrl ? `, details: ${run.webUrl}` : "";
-    lines.push(`- ${run.id}: ${status}${result}${created}${details}`);
+    lines.push(`- ${run.id}: ${status}${result}${workflow}${created}${details}`);
   }
 
   return lines.join("\n");

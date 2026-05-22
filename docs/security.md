@@ -1,16 +1,16 @@
 # Security
 
-The bridge is intentionally narrow. It maps a fixed set of GitHub comment commands to GitHub comments and App Store Connect API calls.
+The bridge is intentionally narrow. It maps a fixed set of GitHub comment commands to GitHub comments, permission checks, and Xcode Cloud dispatch behavior.
 
 ## Secrets
 
-App Store Connect credentials are read from environment variables:
+App Store Connect credentials stay in GitHub Actions secrets.
 
-- `ASC_KEY_ID`
-- `ASC_ISSUER_ID`
-- `ASC_PRIVATE_KEY`
+Agents should never receive App Store Connect credentials. They request validation by commenting on GitHub:
 
-The bridge never prints these values. Error messages are intentionally generic around App Store Connect failures.
+- `/xcode build`
+- `/xcode status`
+- `/xcode testflight`
 
 ## Fail-Closed Behavior
 
@@ -41,4 +41,3 @@ The bridge does not execute arbitrary shell commands and does not execute agent-
 When `permissions.requireMaintainerForTestFlight` is `true`, `/xcode testflight` requires GitHub `maintain` or `admin` permission.
 
 This is stricter than ordinary write permission because TestFlight workflows may archive and distribute builds outside the repository.
-

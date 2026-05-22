@@ -10,6 +10,7 @@ export interface GitHubCommentEvent {
   };
   issue?: {
     number?: number;
+    pull_request?: unknown;
   };
 }
 

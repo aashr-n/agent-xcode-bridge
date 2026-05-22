@@ -19,7 +19,7 @@ Repository rules:
 - If Xcode Cloud fails, inspect the failure and push a fix commit.
 ```
 
-This keeps agent orchestration provider-agnostic and avoids baking one vendor into the action.
+Agent cloud apps can also use the bridge directly by commenting `/xcode build`, `/xcode status`, or `/xcode testflight` on GitHub issues and PRs.
 
 ## v0 Adapter Contract
 
@@ -29,15 +29,9 @@ An agent config entry contains:
 - `mention`: The GitHub mention that should receive the handoff.
 - `enabled`: Whether the agent can be used.
 
-## Future Adapter Shape
+## Skills
 
-Direct provider integrations should live behind a narrow adapter interface:
+The optional `skills/codex-xcode-cloud/SKILL.md` file teaches Codex to use GitHub comments as the Xcode Cloud interface. That keeps App Store Connect secrets in GitHub Actions rather than in agent environments.
 
-```ts
-interface AgentProviderAdapter {
-  handoff(input: AgentHandoffInput): Promise<AgentHandoffResult>;
-}
-```
-
-Adapters should preserve the same repository safety rules and should not execute unreviewed generated code inside the bridge action.
+Equivalent Claude/Jules instructions can use the same command contract.
 

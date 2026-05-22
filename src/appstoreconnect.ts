@@ -1,4 +1,4 @@
-import { SignJWT, importPKCS8 } from "jose";
+import { createPrivateKey, sign } from "node:crypto";
 
 const APP_STORE_CONNECT_API_BASE_URL = "https://api.appstoreconnect.apple.com";
 const APP_STORE_CONNECT_AUDIENCE = "appstoreconnect-v1";
@@ -12,7 +12,6 @@ export interface AppStoreConnectCredentials {
 
 export interface StartBuildRunInput {
   workflowId: string;
-  branch: string;
 }
 
 export interface ListBuildRunsInput {
@@ -21,12 +20,17 @@ export interface ListBuildRunsInput {
 
 export interface CiBuildRun {
   id: string;
+  number?: number;
   workflowId?: string;
-  branch?: string;
   status?: string;
   result?: string;
-  webUrl?: string;
+  startReason?: string;
   createdDate?: string;
+  startedDate?: string;
+  finishedDate?: string;
+  sourceCommitSha?: string;
+  sourceCommitMessage?: string;
+  webUrl?: string;
 }
 
 export interface AppStoreConnectClient {
@@ -52,14 +56,10 @@ export class AppStoreConnectApiError extends Error {
 export function getAppStoreConnectCredentialsFromEnv(
   env: NodeJS.ProcessEnv = process.env
 ): AppStoreConnectCredentials {
-  const keyId = requiredEnv(env, "ASC_KEY_ID");
-  const issuerId = requiredEnv(env, "ASC_ISSUER_ID");
-  const privateKey = normalizePrivateKey(requiredEnv(env, "ASC_PRIVATE_KEY"));
-
   return {
-    keyId,
-    issuerId,
-    privateKey
+    keyId: requiredEnv(env, "ASC_KEY_ID"),
+    issuerId: requiredEnv(env, "ASC_ISSUER_ID"),
+    privateKey: normalizePrivateKey(requiredEnv(env, "ASC_PRIVATE_KEY"))
   };
 }
 
@@ -67,19 +67,25 @@ export async function createAppStoreConnectJwt(
   credentials: AppStoreConnectCredentials,
   now = Math.floor(Date.now() / 1000)
 ): Promise<string> {
-  const key = await importPKCS8(credentials.privateKey, "ES256");
+  const header = {
+    alg: "ES256",
+    kid: credentials.keyId,
+    typ: "JWT"
+  };
+  const payload = {
+    iss: credentials.issuerId,
+    aud: APP_STORE_CONNECT_AUDIENCE,
+    iat: now,
+    exp: now + TOKEN_TTL_SECONDS
+  };
+  const signingInput = `${base64UrlJson(header)}.${base64UrlJson(payload)}`;
+  const privateKey = createPrivateKey(credentials.privateKey);
+  const signature = sign("sha256", Buffer.from(signingInput), {
+    key: privateKey,
+    dsaEncoding: "ieee-p1363"
+  });
 
-  return new SignJWT({})
-    .setProtectedHeader({
-      alg: "ES256",
-      kid: credentials.keyId,
-      typ: "JWT"
-    })
-    .setIssuer(credentials.issuerId)
-    .setAudience(APP_STORE_CONNECT_AUDIENCE)
-    .setIssuedAt(now)
-    .setExpirationTime(now + TOKEN_TTL_SECONDS)
-    .sign(key);
+  return `${signingInput}.${base64Url(signature)}`;
 }
 
 export class AppStoreConnectApiClient implements AppStoreConnectClient {
@@ -92,6 +98,7 @@ export class AppStoreConnectApiClient implements AppStoreConnectClient {
     const body = {
       data: {
         type: "ciBuildRuns",
+        attributes: {},
         relationships: {
           workflow: {
             data: {
@@ -99,37 +106,43 @@ export class AppStoreConnectApiClient implements AppStoreConnectClient {
               id: input.workflowId
             }
           }
-          // TODO: Confirm the exact App Store Connect relationship required for
-          // selecting a source branch or tag. The public ciBuildRuns API models
-          // branch references as App Store Connect resources, not arbitrary shell
-          // values, so this client must not pass user-controlled commands here.
         }
       }
     };
 
-    const data = await this.requestJson<Record<string, unknown>>("/v1/ciBuildRuns", {
+    const response = await this.requestJson<BuildRunResponse>("/v1/ciBuildRuns", {
       method: "POST",
       body: JSON.stringify(body)
     });
 
-    return normalizeBuildRun(data);
+    return normalizeBuildRun(response.data);
   }
 
   async listBuildRuns(input: ListBuildRunsInput): Promise<CiBuildRun[]> {
     const limit = Math.max(1, Math.min(input.limit, 20));
-    const data = await this.requestJson<{ data?: unknown[] }>(`/v1/ciBuildRuns?limit=${limit}`, {
+    const params = new URLSearchParams({
+      limit: String(limit),
+      include: "workflow"
+    });
+    const response = await this.requestJson<BuildRunsResponse>(`/v1/ciBuildRuns?${params.toString()}`, {
       method: "GET"
     });
 
-    return Array.isArray(data.data) ? data.data.map((run) => normalizeBuildRun({ data: run })) : [];
+    return response.data.map((run) => normalizeBuildRun(run));
   }
 
   async getBuildRun(id: string): Promise<CiBuildRun> {
-    const data = await this.requestJson<Record<string, unknown>>(`/v1/ciBuildRuns/${encodeURIComponent(id)}`, {
-      method: "GET"
+    const params = new URLSearchParams({
+      include: "workflow"
     });
+    const response = await this.requestJson<BuildRunResponse>(
+      `/v1/ciBuildRuns/${encodeURIComponent(id)}?${params.toString()}`,
+      {
+        method: "GET"
+      }
+    );
 
-    return normalizeBuildRun(data);
+    return normalizeBuildRun(response.data);
   }
 
   private async requestJson<T>(path: string, init: RequestInit): Promise<T> {
@@ -138,8 +151,8 @@ export class AppStoreConnectApiClient implements AppStoreConnectClient {
       ...init,
       headers: {
         authorization: `Bearer ${token}`,
-        "content-type": "application/json",
         accept: "application/json",
+        "content-type": "application/json",
         ...init.headers
       }
     });
@@ -159,8 +172,8 @@ export class MockAppStoreConnectClient implements AppStoreConnectClient {
     const run: CiBuildRun = {
       id: `mock-${this.runs.length + 1}`,
       workflowId: input.workflowId,
-      branch: input.branch,
-      status: "QUEUED",
+      status: "PENDING",
+      startReason: "MANUAL",
       createdDate: new Date().toISOString()
     };
 
@@ -183,6 +196,60 @@ export class MockAppStoreConnectClient implements AppStoreConnectClient {
   }
 }
 
+interface BuildRunResource {
+  id?: string;
+  attributes?: {
+    number?: number;
+    createdDate?: string;
+    startedDate?: string | null;
+    finishedDate?: string | null;
+    executionProgress?: string | null;
+    completionStatus?: string | null;
+    startReason?: string | null;
+    sourceCommit?: {
+      commitSha?: string;
+      message?: string;
+    } | null;
+  };
+  relationships?: {
+    workflow?: {
+      data?: {
+        id?: string;
+      } | null;
+    };
+  };
+  links?: {
+    self?: string;
+  };
+}
+
+interface BuildRunResponse {
+  data: BuildRunResource;
+}
+
+interface BuildRunsResponse {
+  data: BuildRunResource[];
+}
+
+function normalizeBuildRun(run: BuildRunResource): CiBuildRun {
+  const attributes = run.attributes ?? {};
+
+  return {
+    id: run.id ?? "unknown",
+    number: attributes.number,
+    workflowId: run.relationships?.workflow?.data?.id,
+    status: optionalString(attributes.executionProgress),
+    result: optionalString(attributes.completionStatus),
+    startReason: optionalString(attributes.startReason),
+    createdDate: optionalString(attributes.createdDate),
+    startedDate: optionalString(attributes.startedDate),
+    finishedDate: optionalString(attributes.finishedDate),
+    sourceCommitSha: optionalString(attributes.sourceCommit?.commitSha),
+    sourceCommitMessage: optionalString(attributes.sourceCommit?.message),
+    webUrl: optionalString(run.links?.self)
+  };
+}
+
 function requiredEnv(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name];
 
@@ -197,25 +264,18 @@ function normalizePrivateKey(value: string): string {
   return value.includes("\\n") ? value.replace(/\\n/g, "\n") : value;
 }
 
-function normalizeBuildRun(payload: Record<string, unknown>): CiBuildRun {
-  const data = isRecord(payload.data) ? payload.data : payload;
-  const attributes = isRecord(data.attributes) ? data.attributes : {};
-  const links = isRecord(data.links) ? data.links : {};
-
-  return {
-    id: typeof data.id === "string" ? data.id : "unknown",
-    status: optionalString(attributes.executionProgress) ?? optionalString(attributes.status),
-    result: optionalString(attributes.completionStatus) ?? optionalString(attributes.result),
-    webUrl: optionalString(links.self),
-    createdDate: optionalString(attributes.createdDate)
-  };
-}
-
 function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function base64UrlJson(value: unknown): string {
+  return base64Url(Buffer.from(JSON.stringify(value)));
 }
 
+function base64Url(value: Buffer): string {
+  return value
+    .toString("base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+}

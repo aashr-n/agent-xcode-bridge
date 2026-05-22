@@ -11,6 +11,22 @@ export interface IssueTask {
   htmlUrl: string;
 }
 
+export interface PullRequestRef {
+  headRef: string;
+  headSha: string;
+  htmlUrl: string;
+}
+
+export interface CheckRunSummary {
+  name: string;
+  status: string;
+  conclusion?: string;
+  detailsUrl?: string;
+  startedAt?: string;
+  completedAt?: string;
+  appName?: string;
+}
+
 export type GitHubClient = InstanceType<typeof Octokit>;
 
 export function createGitHubClient(token: string): GitHubClient {
@@ -59,3 +75,44 @@ export async function getCollaboratorPermission(
   return response.data.permission;
 }
 
+export async function getPullRequestRef(
+  octokit: GitHubClient,
+  repo: RepoRef,
+  pullNumber: number
+): Promise<PullRequestRef> {
+  const response = await octokit.pulls.get({
+    owner: repo.owner,
+    repo: repo.repo,
+    pull_number: pullNumber
+  });
+
+  return {
+    headRef: response.data.head.ref,
+    headSha: response.data.head.sha,
+    htmlUrl: response.data.html_url
+  };
+}
+
+export async function listCheckRunsForRef(
+  octokit: GitHubClient,
+  repo: RepoRef,
+  ref: string,
+  limit: number
+): Promise<CheckRunSummary[]> {
+  const response = await octokit.checks.listForRef({
+    owner: repo.owner,
+    repo: repo.repo,
+    ref,
+    per_page: Math.max(1, Math.min(limit, 20))
+  });
+
+  return response.data.check_runs.map((run) => ({
+    name: run.name,
+    status: run.status,
+    conclusion: run.conclusion ?? undefined,
+    detailsUrl: run.details_url ?? undefined,
+    startedAt: run.started_at ?? undefined,
+    completedAt: run.completed_at ?? undefined,
+    appName: run.app?.name
+  }));
+}

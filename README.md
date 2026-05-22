@@ -4,7 +4,7 @@
 
 GitHub is the task and review interface. AI coding agents are interchangeable workers. Xcode Cloud remains the Apple-native build, test, archive, and distribution authority.
 
-The bridge does not replace Xcode Cloud, host AI coding agents, execute arbitrary shell commands, or run agent-generated code. It posts standardized GitHub comments that hand work to configured providers, then uses the App Store Connect API as the bridge to Xcode Cloud.
+The bridge does not replace Xcode Cloud, host AI coding agents, execute arbitrary shell commands, or run agent-generated code. It posts standardized GitHub comments that hand work to configured providers, then uses the App Store Connect API directly to start and inspect Xcode Cloud build runs.
 
 ## What It Enables
 
@@ -16,8 +16,10 @@ After setup, daily Apple app development workflows can be driven from any device
 4. Agent opens a PR.
 5. Comment: `/xcode build`
 6. Xcode Cloud validates.
-7. Comment: `/xcode testflight`
-8. Xcode Cloud archives and distributes to TestFlight.
+7. Comment: `/xcode status`
+8. Bridge comments recent Xcode Cloud build status.
+9. Maintainer comments: `/xcode testflight`
+10. Xcode Cloud archives and distributes to TestFlight through the configured workflow.
 
 ## Requirements
 
@@ -70,11 +72,13 @@ my-apple-app/
   MyApp/
 ```
 
-Start from the templates in this repository:
+Start from:
 
+- [`examples/github-action.yml`](examples/github-action.yml)
 - [`templates/agent-xcode.yml`](templates/agent-xcode.yml)
 - [`templates/AGENTS.ios.md`](templates/AGENTS.ios.md)
-- [`examples/github-action.yml`](examples/github-action.yml)
+- Optional Codex skill: [`skills/codex-xcode-cloud/SKILL.md`](skills/codex-xcode-cloud/SKILL.md)
+- Handoff notes for Codex Cloud: [`docs/codex-cloud-handoff.md`](docs/codex-cloud-handoff.md)
 
 ## Commands
 
@@ -123,16 +127,7 @@ permissions:
   requireMaintainerForTestFlight: true
 ```
 
-## Development
-
-```bash
-npm install
-npm test
-npm run typecheck
-npm run build
-```
-
-The action entrypoint is `src/index.ts`. Release builds are bundled to `dist/index.js` by `npm run build`.
+Xcode Cloud's build-start API starts a configured workflow by workflow ID. Configure branch/source behavior in Xcode Cloud itself.
 
 ## Security Model
 
@@ -147,3 +142,13 @@ The action entrypoint is `src/index.ts`. Release builds are bundled to `dist/ind
 
 See [`docs/security.md`](docs/security.md) for more detail.
 
+## Development
+
+```bash
+npm install
+npm test
+npm run typecheck
+npm run build
+```
+
+The action entrypoint is `src/index.ts`. Release builds are bundled to `dist/index.js` by `npm run build`.

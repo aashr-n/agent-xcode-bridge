@@ -165,37 +165,6 @@ export class AppStoreConnectApiClient implements AppStoreConnectClient {
   }
 }
 
-export class MockAppStoreConnectClient implements AppStoreConnectClient {
-  private readonly runs: CiBuildRun[] = [];
-
-  async startBuildRun(input: StartBuildRunInput): Promise<CiBuildRun> {
-    const run: CiBuildRun = {
-      id: `mock-${this.runs.length + 1}`,
-      workflowId: input.workflowId,
-      status: "PENDING",
-      startReason: "MANUAL",
-      createdDate: new Date().toISOString()
-    };
-
-    this.runs.unshift(run);
-    return run;
-  }
-
-  async listBuildRuns(input: ListBuildRunsInput): Promise<CiBuildRun[]> {
-    return this.runs.slice(0, input.limit);
-  }
-
-  async getBuildRun(id: string): Promise<CiBuildRun> {
-    const run = this.runs.find((candidate) => candidate.id === id);
-
-    if (!run) {
-      throw new AppStoreConnectApiError(`Build run ${id} was not found.`);
-    }
-
-    return run;
-  }
-}
-
 interface BuildRunResource {
   id?: string;
   attributes?: {

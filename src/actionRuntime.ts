@@ -19,10 +19,10 @@ export interface ActionContext {
   repo: RepoRef;
 }
 
-export function getInput(name: string, defaultValue = ""): string {
+export function getInput(name: string, defaultValue = "", env: NodeJS.ProcessEnv = process.env): string {
   const actionEnvName = `INPUT_${name.replace(/ /g, "_").toUpperCase()}`;
   const localEnvName = `INPUT_${name.replace(/[- ]/g, "_").toUpperCase()}`;
-  return process.env[actionEnvName] ?? process.env[localEnvName] ?? defaultValue;
+  return env[actionEnvName] ?? env[localEnvName] ?? defaultValue;
 }
 
 export function info(message: string): void {

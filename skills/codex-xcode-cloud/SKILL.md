@@ -20,6 +20,6 @@ Use GitHub as the control interface. Do not request or use App Store Connect sec
 
 - Do not edit signing, provisioning, entitlements, bundle IDs, or App Store metadata unless explicitly requested.
 - Do not claim completion before Xcode Cloud validation is visible in GitHub.
-- Use `/xcode status` to request the current PR check summary.
+- Use `/xcode status` to request recent Xcode Cloud build run status.
 - Keep the PR scoped to the issue or user request.
 

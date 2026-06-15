@@ -8829,10 +8829,10 @@ var __webpack_exports__ = {};
 const promises_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:fs/promises");
 ;// CONCATENATED MODULE: ./src/actionRuntime.ts
 
-function getInput(name, defaultValue = "") {
+function getInput(name, defaultValue = "", env = process.env) {
     const actionEnvName = `INPUT_${name.replace(/ /g, "_").toUpperCase()}`;
     const localEnvName = `INPUT_${name.replace(/[- ]/g, "_").toUpperCase()}`;
-    return process.env[actionEnvName] ?? process.env[localEnvName] ?? defaultValue;
+    return env[actionEnvName] ?? env[localEnvName] ?? defaultValue;
 }
 function info(message) {
     console.log(message);
@@ -9019,30 +9019,6 @@ class AppStoreConnectApiClient {
         return (await response.json());
     }
 }
-class MockAppStoreConnectClient {
-    runs = [];
-    async startBuildRun(input) {
-        const run = {
-            id: `mock-${this.runs.length + 1}`,
-            workflowId: input.workflowId,
-            status: "PENDING",
-            startReason: "MANUAL",
-            createdDate: new Date().toISOString()
-        };
-        this.runs.unshift(run);
-        return run;
-    }
-    async listBuildRuns(input) {
-        return this.runs.slice(0, input.limit);
-    }
-    async getBuildRun(id) {
-        const run = this.runs.find((candidate) => candidate.id === id);
-        if (!run) {
-            throw new AppStoreConnectApiError(`Build run ${id} was not found.`);
-        }
-        return run;
-    }
-}
 function normalizeBuildRun(run) {
     const attributes = run.attributes ?? {};
     return {
@@ -9082,6 +9058,49 @@ function base64Url(value) {
         .replace(/=/g, "")
         .replace(/\+/g, "-")
         .replace(/\//g, "_");
+}
+
+;// CONCATENATED MODULE: ./src/buildRunComments.ts
+const DEFAULT_STATUS_LIMIT = 5;
+const MAX_STATUS_LIMIT = 20;
+function formatStartedBuildComment(kind, runResult, workflowId) {
+    const lines = [`Xcode Cloud ${kind} workflow started.`, "", `Build run: ${runResult.id}`];
+    if (runResult.number !== undefined) {
+        lines.push(`Number: ${runResult.number}`);
+    }
+    lines.push(`Workflow: ${runResult.workflowId ?? workflowId}`);
+    if (runResult.status) {
+        lines.push(`Status: ${runResult.status}`);
+    }
+    if (runResult.result) {
+        lines.push(`Result: ${runResult.result}`);
+    }
+    if (runResult.webUrl) {
+        lines.push(`Details: ${runResult.webUrl}`);
+    }
+    return lines.join("\n");
+}
+function formatStatusComment(runs) {
+    if (runs.length === 0) {
+        return "No recent Xcode Cloud build runs were found.";
+    }
+    const lines = ["Recent Xcode Cloud build runs:", ""];
+    for (const run of runs) {
+        const status = run.status ?? "unknown";
+        const result = run.result ? `, result: ${run.result}` : "";
+        const workflow = run.workflowId ? `, workflow: ${run.workflowId}` : "";
+        const created = run.createdDate ? `, created: ${run.createdDate}` : "";
+        const details = run.webUrl ? `, details: ${run.webUrl}` : "";
+        lines.push(`- ${run.id}: ${status}${result}${workflow}${created}${details}`);
+    }
+    return lines.join("\n");
+}
+function parseStatusLimit(value) {
+    const parsed = Number.parseInt(value, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) {
+        return DEFAULT_STATUS_LIMIT;
+    }
+    return Math.min(parsed, MAX_STATUS_LIMIT);
 }
 
 ;// CONCATENATED MODULE: ./src/commands.ts
@@ -13280,35 +13299,6 @@ async function getCollaboratorPermission(octokit, repo, username) {
     });
     return response.data.permission;
 }
-async function getPullRequestRef(octokit, repo, pullNumber) {
-    const response = await octokit.pulls.get({
-        owner: repo.owner,
-        repo: repo.repo,
-        pull_number: pullNumber
-    });
-    return {
-        headRef: response.data.head.ref,
-        headSha: response.data.head.sha,
-        htmlUrl: response.data.html_url
-    };
-}
-async function listCheckRunsForRef(octokit, repo, ref, limit) {
-    const response = await octokit.checks.listForRef({
-        owner: repo.owner,
-        repo: repo.repo,
-        ref,
-        per_page: Math.max(1, Math.min(limit, 20))
-    });
-    return response.data.check_runs.map((run) => ({
-        name: run.name,
-        status: run.status,
-        conclusion: run.conclusion ?? undefined,
-        detailsUrl: run.details_url ?? undefined,
-        startedAt: run.started_at ?? undefined,
-        completedAt: run.completed_at ?? undefined,
-        appName: run.app?.name
-    }));
-}
 
 ;// CONCATENATED MODULE: ./src/permissions.ts
 
@@ -13338,6 +13328,7 @@ function hasMaintainerPermission(permission) {
 }
 
 ;// CONCATENATED MODULE: ./src/index.ts
+
 
 
 
@@ -13405,45 +13396,6 @@ async function run() {
 function createAppStoreConnectClient() {
     const credentials = getAppStoreConnectCredentialsFromEnv();
     return new AppStoreConnectApiClient(credentials);
-}
-function formatStartedBuildComment(kind, runResult, workflowId) {
-    const lines = [`Xcode Cloud ${kind} workflow started.`, "", `Build run: ${runResult.id}`];
-    if (runResult.number !== undefined) {
-        lines.push(`Number: ${runResult.number}`);
-    }
-    lines.push(`Workflow: ${runResult.workflowId ?? workflowId}`);
-    if (runResult.status) {
-        lines.push(`Status: ${runResult.status}`);
-    }
-    if (runResult.result) {
-        lines.push(`Result: ${runResult.result}`);
-    }
-    if (runResult.webUrl) {
-        lines.push(`Details: ${runResult.webUrl}`);
-    }
-    return lines.join("\n");
-}
-function formatStatusComment(runs) {
-    if (runs.length === 0) {
-        return "No recent Xcode Cloud build runs were found.";
-    }
-    const lines = ["Recent Xcode Cloud build runs:", ""];
-    for (const run of runs) {
-        const status = run.status ?? "unknown";
-        const result = run.result ? `, result: ${run.result}` : "";
-        const workflow = run.workflowId ? `, workflow: ${run.workflowId}` : "";
-        const created = run.createdDate ? `, created: ${run.createdDate}` : "";
-        const details = run.webUrl ? `, details: ${run.webUrl}` : "";
-        lines.push(`- ${run.id}: ${status}${result}${workflow}${created}${details}`);
-    }
-    return lines.join("\n");
-}
-function parseStatusLimit(value) {
-    const parsed = Number.parseInt(value, 10);
-    if (!Number.isFinite(parsed) || parsed < 1) {
-        return 5;
-    }
-    return Math.min(parsed, 20);
 }
 function src_requiredEnv(name) {
     const value = process.env[name];

@@ -35,7 +35,6 @@ The GitHub Action owns the privileged Apple API path using GitHub Actions secret
 - `POST /v1/ciBuildRuns`
 - `GET /v1/ciBuildRuns`
 - `GET /v1/ciBuildRuns/{id}`
-- A `MockAppStoreConnectClient` for future tests.
 
 No new JWT npm package is required.
 
@@ -66,17 +65,19 @@ Apple's simple start-build API starts a configured workflow by workflow ID. Do n
 
 ## Next Steps For Codex Cloud
 
-1. Keep the one-action install path in `README.md` and `examples/github-action.yml`.
-2. Add focused tests for `src/appstoreconnect.ts`, especially JWT shape and response normalization.
-3. Add integration-test fixtures for GitHub `issue_comment` payloads.
-4. Validate `POST /v1/ciBuildRuns` against a real Xcode Cloud workflow.
-5. Validate `/xcode status` against real `GET /v1/ciBuildRuns` output.
-6. Confirm the required App Store Connect API key role/permissions and document them in `docs/setup.md`.
-7. After real validation, tag the first release with committed `dist/`.
+The in-house code path, command parsing, config validation, agent handoff,
+permission enforcement, App Store Connect JWT/client, and comment formatting are
+implemented and unit-tested. The remaining work requires a real Apple account:
+
+1. Validate `POST /v1/ciBuildRuns` against a real Xcode Cloud workflow.
+2. Validate `/xcode status` against real `GET /v1/ciBuildRuns` output.
+3. Confirm the required App Store Connect API key role/permissions and document them in `docs/setup.md`.
+4. After real validation, tag the first release with committed `dist/`.
 
 ## Verification Last Run Locally
 
-- `npm test`: passed, 12 tests.
+- `npm test`: passed, 42 tests across 7 files.
 - `npm run typecheck`: passed.
 - `npm run build`: passed and regenerated `dist/`.
+- `npm audit`: 0 vulnerabilities.
 
